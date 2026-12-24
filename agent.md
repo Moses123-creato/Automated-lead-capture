@@ -4,6 +4,30 @@ Read this file in full before touching anything in `opensrc/`. It governs how th
 
 ---
 
+## Mandatory skills
+
+Before writing non-trivial code, load and apply both skills:
+
+- `karpathy-guidelines` — think before coding, keep changes minimal, make surgical edits, and define verifiable success criteria before calling the work done.
+- `code-simplification` — clarity first; no speculative abstractions, unnecessary nesting, or dead code introduced by the change.
+
+These are the definition of done, not an optional final review. They apply any time the agent is building a feature, component, migration, or other implementation change in this project.
+
+## Implementation rules
+
+### Vertical slicing (mandatory)
+
+Every build must be delivered as vertical slices. A slice is one complete, working path through every layer it needs — database migration/query, shared Zod validation, API route/service (plus Socket.IO event when the slice needs live updates), Next.js UI, navigation, and tests — finished and verified before the next slice starts.
+
+- Build the foundation first: follow the established monorepo structure (`apps/web`, `apps/api`, `db`, `packages/shared`), existing patterns (raw parameterized SQL through `db/pool.ts`, Zod 4 schemas in `packages/shared`, centralized API errors, JWT admin middleware), and existing routes/components. Reuse before creating.
+- Never build a whole layer across the system (all migrations, then all API routes, then all components) before a feature works end to end.
+- Never pre-build schema, endpoints, permissions, or UI for features that are not part of the current slice. Do not fabricate links or placeholders for unbuilt work.
+- Do not leave a slice half-done. Each slice must be runnable, reviewable, and tested with checks appropriate to the changed path — API/database integration or smoke tests, migration verification where applicable, and browser/UI verification for the flow — plus `npm run typecheck`, `npm run lint`, and `npm run build` (or the relevant workspace equivalents) before moving on.
+- Keep scope to one coherent slice at a time so wrong assumptions surface early instead of compounding across the codebase.
+- Horizontal (layer-by-layer) slicing is not allowed as the build approach. If a task seems to require it, stop and split it into vertical slices first, or ask the user.
+
+---
+
 ## 1. Rules
 
 1. **Reference only, never copy.** Nothing in `opensrc/` is to be copied, pasted, lightly renamed, or transpiled into the project. You may read a file in `opensrc/` to understand *how a problem was solved* (data flow, event sequence, schema shape, library choice), then write your own implementation from scratch in our stack (Next.js 16, Express 5, Socket.IO, PostgreSQL via raw `pg`, ExcelJS).

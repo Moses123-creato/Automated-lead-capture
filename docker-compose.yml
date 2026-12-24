@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lead-capture-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lead_capture}
+      POSTGRES_USER: ${POSTGRES_USER:-lead_capture}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lead_capture_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - lead_capture_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-lead_capture} -d ${POSTGRES_DB:-lead_capture}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  lead_capture_pgdata:

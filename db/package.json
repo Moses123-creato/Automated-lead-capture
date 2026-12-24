@@ -1,0 +1,30 @@
+{
+  "name": "@lead-capture/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/pool.js",
+  "types": "./dist/pool.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/pool.d.ts",
+      "import": "./dist/pool.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "migrate": "node-pg-migrate up --migrations-dir migrations --envPath ../.env",
+    "migrate:down": "node-pg-migrate down --migrations-dir migrations --envPath ../.env",
+    "migrate:create": "node-pg-migrate create --migrations-dir migrations --envPath ../.env --migration-file-language sql"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.15.6",
+    "node-pg-migrate": "9.0.1",
+    "typescript": "5.9.3"
+  }
+}

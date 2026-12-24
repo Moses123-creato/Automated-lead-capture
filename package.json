@@ -1,0 +1,41 @@
+{
+  "name": "lead-capture-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QR-driven lead capture system for admissions events (v1, single client).",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "db",
+    "packages/shared"
+  ],
+  "scripts": {
+    "build:packages": "npm run build -w @lead-capture/shared && npm run build -w @lead-capture/db",
+    "build": "npm run build:packages && npm run build -w @lead-capture/api && npm run build -w @lead-capture/web",
+    "dev": "npm run build:packages && concurrently -n api,web -c green,cyan \"npm run dev -w @lead-capture/api\" \"npm run dev -w @lead-capture/web\"",
+    "dev:api": "npm run build:packages && npm run dev -w @lead-capture/api",
+    "dev:web": "npm run build:packages && npm run dev -w @lead-capture/web",
+    "dev:packages": "concurrently -n shared,db -c blue,yellow \"npm run dev -w @lead-capture/shared\" \"npm run dev -w @lead-capture/db\"",
+    "start": "concurrently -n api,web -c green,cyan \"npm run start -w @lead-capture/api\" \"npm run start -w @lead-capture/web\"",
+    "typecheck": "npm run build:packages && npm run typecheck -w @lead-capture/shared && npm run typecheck -w @lead-capture/db && npm run typecheck -w @lead-capture/api && npm run typecheck -w @lead-capture/web",
+    "lint": "npm run lint:node && npm run lint -w @lead-capture/web",
+    "lint:node": "eslint apps/api db packages/shared",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "npm run migrate -w @lead-capture/db",
+    "db:rollback": "npm run migrate:down -w @lead-capture/db",
+    "admin:create": "npm run admin:create -w @lead-capture/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

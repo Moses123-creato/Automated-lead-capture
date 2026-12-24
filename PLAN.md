@@ -15,6 +15,8 @@ Source of truth: `MASTER_PROMPT.md` + `agent.md`. This file tracks scaffold stat
 ## Next (master prompt build order)
 
 1. **Day 2:** campaign creation from default field schema; public form at `/form/:campaignId`; submission API with server-side validation, rate limiting, idempotent `INSERT ... ON CONFLICT (client_uuid) DO NOTHING`
+   - [x] Backend slice: migrations (`campaigns.updated_at`, `leads.score` nullable), shared Zod contracts + default schema, campaigns/leads/public endpoints, `lead:created` socket event to authenticated admins, API integration + 1,000-submission load tests
+   - [ ] UI slice: public form at `/form/:campaignId` (separate pass — backend only was requested)
 2. **Day 3:** QR generation (`qrcode`) pointing to the public form; Socket.IO broadcast only after a successful insert
 3. **Day 4:** admin dashboard: JWT login UI, live table patched from socket events, stats cards, search/filter (date range, campaign, score, status)
 4. **Day 5:** offline queue: IndexedDB outbox + Workbox Background Sync + retry on reconnect

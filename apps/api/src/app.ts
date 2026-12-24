@@ -8,6 +8,9 @@ import { logger } from "./config/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { campaignsRouter } from "./routes/campaigns.js";
+import { leadsRouter } from "./routes/leads.js";
+import { publicCampaignsRouter } from "./routes/public-campaigns.js";
 
 export function createApp(): express.Express {
   const app = express();
@@ -44,6 +47,9 @@ export function createApp(): express.Express {
 
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter);
+  app.use("/api/campaigns", campaignsRouter);
+  app.use("/api/leads", leadsRouter);
+  app.use("/api/public/campaigns", publicCampaignsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -25,6 +25,16 @@ const envSchema = z.object({
     .string({ error: "JWT_SECRET is required." })
     .min(32, { error: "JWT_SECRET must be at least 32 characters." }),
   JWT_TTL_SECONDS: z.coerce.number().int().positive().default(43200),
+  LEAD_RATE_LIMIT_MAX: z.coerce
+    .number({ error: "LEAD_RATE_LIMIT_MAX must be a number." })
+    .int({ error: "LEAD_RATE_LIMIT_MAX must be a whole number." })
+    .positive({ error: "LEAD_RATE_LIMIT_MAX must be positive." })
+    .default(2000),
+  LEAD_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number({ error: "LEAD_RATE_LIMIT_WINDOW_MS must be a number." })
+    .int({ error: "LEAD_RATE_LIMIT_WINDOW_MS must be a whole number." })
+    .positive({ error: "LEAD_RATE_LIMIT_WINDOW_MS must be positive." })
+    .default(900000),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

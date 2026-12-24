@@ -5,6 +5,8 @@ import { verifyAdminToken } from "../auth/jwt.js";
 import { env } from "../config/env.js";
 import { logger } from "../config/logger.js";
 
+let realtime: Server | null = null;
+
 export function attachRealtime(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     serveClient: false,
@@ -41,5 +43,20 @@ export function attachRealtime(httpServer: HttpServer): Server {
     });
   });
 
+  realtime = io;
+
   return io;
+}
+
+/**
+ * Broadcasts an event to connected admin sockets. Every socket is
+ * authenticated during the handshake, so only admins receive this.
+ * A realtime failure must never break the request that triggered it.
+ */
+export function emitToAdmins(event: string, payload: unknown): void {
+  try {
+    realtime?.emit(event, payload);
+  } catch (error) {
+    logger.warn({ event, error }, "Failed to broadcast realtime event");
+  }
 }

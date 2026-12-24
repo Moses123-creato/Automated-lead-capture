@@ -28,7 +28,8 @@
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "npm run migrate -w @lead-capture/db",
     "db:rollback": "npm run migrate:down -w @lead-capture/db",
-    "admin:create": "npm run admin:create -w @lead-capture/api"
+    "admin:create": "npm run admin:create -w @lead-capture/api",
+    "test": "npm run build:packages && npm run test -w @lead-capture/api"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

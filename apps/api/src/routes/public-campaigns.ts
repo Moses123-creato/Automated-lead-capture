@@ -6,6 +6,7 @@ import {
   LEAD_CREATED_EVENT,
   type CampaignFieldSchema,
   type CreatedLeadDTO,
+  type LeadDTO,
 } from "@lead-capture/shared";
 import { getPool } from "@lead-capture/db";
 import { env } from "../config/env.js";
@@ -81,7 +82,7 @@ publicCampaignsRouter.post("/:id/leads", leadRateLimiter, async (req, res) => {
   const id = idParamSchema.parse(req.params.id);
 
   const campaignResult = await getPool().query<CampaignFormRow>(
-    "SELECT id, field_schema FROM campaigns WHERE id = $1",
+    "SELECT id, name, field_schema FROM campaigns WHERE id = $1",
     [id],
   );
   const campaign = campaignResult.rows[0];
@@ -103,7 +104,13 @@ publicCampaignsRouter.post("/:id/leads", leadRateLimiter, async (req, res) => {
   const inserted = insertResult.rows[0];
   if (inserted) {
     const lead = mapCreatedLead(inserted);
-    emitToAdmins(LEAD_CREATED_EVENT, lead);
+    const eventLead: LeadDTO = {
+      ...lead,
+      campaignName: campaign.name,
+      data: submission.data as Record<string, unknown>,
+      score: null,
+    };
+    emitToAdmins(LEAD_CREATED_EVENT, eventLead);
     logger.info(
       { campaignId: lead.campaignId, leadId: lead.id, clientUuid: lead.clientUuid },
       "Lead created",

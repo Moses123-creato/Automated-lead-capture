@@ -95,7 +95,7 @@ A campaign is `{ id, name, fieldSchema: FieldDefinition[], createdAt, updatedAt 
 
 ### Realtime
 
-- Socket.IO (same port): admin JWT via `auth: { token }`; rejects missing/invalid tokens with `UNAUTHORIZED`. `lead:created` events are emitted only to authenticated admins, after the lead insert commits, and a socket failure never fails the request.
+- Socket.IO (same port): admin JWT via `auth: { token }`; rejects missing/invalid tokens with `UNAUTHORIZED`. `lead:created` events carry a full `LeadDTO` (same shape as the rows returned by `GET /api/leads`, including `campaignName`, `data`, `score`, `status`, `createdAt`) so the live dashboard can append a row without refetching. They are emitted only to authenticated admins, once per new lead, after the insert commits; duplicates and socket failures never fail the request or emit a second event.
 
 ## Database
 
@@ -112,7 +112,7 @@ Migrations are SQL files in `db/migrations` applied with `node-pg-migrate` (`npm
 npm run test
 ```
 
-Integration tests live in `apps/api/tests` and use Node's built-in test runner (`node:test` via `tsx`). They run against a separate `lead_capture_test` database, not the dev database. The `pretest` script creates that database if missing, applies all migrations to it, and upserts a test admin. Connection string and test admin credentials come from `TEST_DATABASE_URL`, `TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASSWORD` (see `.env.example`). Suites cover campaign creation/default schema, auth guards, dynamic lead validation, idempotency (same `client_uuid` twice and 50 times concurrently), and a load test of 1,000 submissions at 500 concurrent from one IP (asserts no 5xx, no 429, and stored rows equal unique UUIDs).
+Integration tests live in `apps/api/tests` and use Node's built-in test runner (`node:test` via `tsx`). They run against a separate `lead_capture_test` database, not the dev database. The `pretest` script creates that database if missing, applies all migrations to it, and upserts a test admin. Connection string and test admin credentials come from `TEST_DATABASE_URL`, `TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASSWORD` (see `.env.example`). Suites cover campaign creation/default schema, auth guards, dynamic lead validation, idempotency (same `client_uuid` twice and 50 times concurrently), realtime delivery (socket auth rejection, `lead:created` payload/commit ordering/once-only emission, broadcast-failure isolation), and a load test of 1,000 submissions at 500 concurrent from one IP (asserts no 5xx, no 429, and stored rows equal unique UUIDs).
 
 ## Notes
 

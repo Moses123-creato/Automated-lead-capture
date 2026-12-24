@@ -34,18 +34,35 @@ function loadApp(): Promise<typeof import("../src/app.js")> {
 export interface TestServer {
   server: HttpServer;
   baseUrl: string;
+  io?: import("socket.io").Server;
 }
 
-export async function startServer(): Promise<TestServer> {
+export async function startServer(
+  options: { realtime?: boolean } = {},
+): Promise<TestServer> {
   const { createApp } = await loadApp();
   const app = createApp();
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as AddressInfo;
-  return { server, baseUrl: `http://127.0.0.1:${address.port}` };
+
+  let io: import("socket.io").Server | undefined;
+  if (options.realtime) {
+    const { attachRealtime } = await import("../src/realtime/socket.js");
+    io = attachRealtime(server);
+  }
+
+  return { server, baseUrl: `http://127.0.0.1:${address.port}`, io };
 }
 
 export async function stopServer(testServer: TestServer): Promise<void> {
+  if (testServer.io) {
+    await new Promise<void>((resolve) => {
+      testServer.io?.close(() => resolve());
+    });
+    return;
+  }
+
   const closed = once(testServer.server, "close");
   testServer.server.close();
   await closed;
@@ -120,6 +137,11 @@ export async function submitLead(
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ client_uuid: clientUuid, data }),
   });
+}
+
+export async function closePool(): Promise<void> {
+  const { closePool: closeDbPool } = await import("@lead-capture/db");
+  await closeDbPool();
 }
 
 export async function truncateAll(): Promise<void> {

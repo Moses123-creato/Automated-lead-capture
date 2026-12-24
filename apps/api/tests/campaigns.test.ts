@@ -14,6 +14,7 @@ import {
   stopServer,
   submitLead,
   truncateAll,
+  closePool,
   type TestServer,
 } from "./helpers.js";
 
@@ -27,6 +28,7 @@ before(async () => {
 after(async () => {
   await stopServer(testServer);
   await truncateAll();
+  await closePool();
 });
 
 describe("admin campaign endpoints require a valid admin session", () => {

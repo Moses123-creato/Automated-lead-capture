@@ -12,6 +12,7 @@ import {
   stopServer,
   submitLead,
   truncateAll,
+  closePool,
   type TestServer,
 } from "./helpers.js";
 
@@ -25,6 +26,7 @@ before(async () => {
 after(async () => {
   await stopServer(testServer);
   await truncateAll();
+  await closePool();
 });
 
 describe("public lead submission", () => {

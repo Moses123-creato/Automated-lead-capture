@@ -15,6 +15,7 @@ const envSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  API_HOST: z.string().min(1).default("127.0.0.1"),
   WEB_ORIGIN: z
     .url({ error: "WEB_ORIGIN must be a valid URL." })
     .default("http://localhost:3001"),

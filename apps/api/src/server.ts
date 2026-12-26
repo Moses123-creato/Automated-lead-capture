@@ -53,9 +53,9 @@ process.on("unhandledRejection", (reason) => {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-httpServer.listen(env.API_PORT, () => {
+httpServer.listen(env.API_PORT, env.API_HOST, () => {
   logger.info(
-    { port: env.API_PORT, environment: env.NODE_ENV },
+    { host: env.API_HOST, port: env.API_PORT, environment: env.NODE_ENV },
     "API server listening",
   );
 });

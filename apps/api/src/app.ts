@@ -17,7 +17,12 @@ export function createApp(): express.Express {
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({ origin: env.WEB_ORIGIN }));
+  app.use(
+    cors({
+      origin: env.WEB_ORIGIN,
+      exposedHeaders: ["Content-Disposition"],
+    }),
+  );
   app.use(
     pinoHttp({
       logger,

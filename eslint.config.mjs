@@ -11,6 +11,7 @@ export default defineConfig([
     "**/*.tsbuildinfo",
     "apps/web/**",
     "opensrc/**",
+    "glassmorphism-reference/**",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,

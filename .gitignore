@@ -16,3 +16,10 @@ next-env.d.ts
 
 # Reference repos are read-only and never part of the app or its commits.
 opensrc/
+glassmorphism-reference/
+
+# Raw font downloads and design reference clippings stay local.
+Montserrat/
+/Sign up page UI.jpg
+/image for lead capture.jfif
+/modern_ui_design_system_repos (1).txt

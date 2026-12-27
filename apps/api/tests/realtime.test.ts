@@ -119,6 +119,60 @@ describe("realtime lead events", () => {
     socket.disconnect();
   });
 
+  it("emits QR attribution once for a new lead and never for duplicates", async () => {
+    const campaign = await createCampaign(testServer.baseUrl, "Realtime QR Campaign");
+    const token = await getAdminToken(testServer.baseUrl);
+    const qrResponse = await fetch(
+      `${testServer.baseUrl}/api/qr-codes?campaign=${campaign.id}`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    assert.equal(qrResponse.status, 200);
+    const qrBody = (await qrResponse.json()) as {
+      qrCodes: Array<{ id: string; publicToken: string; label: string }>;
+    };
+    const qr = qrBody.qrCodes[0];
+    assert.ok(qr);
+
+    const socket = connect({ token });
+    await waitForConnect(socket);
+    const events: LeadDTO[] = [];
+    socket.on(LEAD_CREATED_EVENT, (payload: LeadDTO) => events.push(payload));
+
+    const clientUuid = randomUUID();
+    const data = defaultLeadData({ firstName: "QrRealtime" });
+    const first = await submitLead(
+      testServer.baseUrl,
+      campaign.id,
+      clientUuid,
+      data,
+      qr.publicToken,
+    );
+    assert.equal(first.status, 201);
+    const firstBody = (await first.json()) as { lead: { id: string } };
+    assert.equal(events.length <= 1, true);
+
+    await wait(300);
+    assert.equal(events.length, 1);
+    const event = events[0];
+    assert.ok(event);
+    assert.equal(event.id, firstBody.lead.id);
+    assert.equal(event.qrCodeId, qr.id);
+    assert.equal(event.qrLabel, qr.label);
+
+    const duplicate = await submitLead(
+      testServer.baseUrl,
+      campaign.id,
+      clientUuid,
+      data,
+      qr.publicToken,
+    );
+    assert.equal(duplicate.status, 200);
+    await wait(300);
+    assert.equal(events.length, 1);
+
+    socket.disconnect();
+  });
+
   it("does not fail lead submissions when realtime is unavailable", async () => {
     const campaign = await createCampaign(testServer.baseUrl, "Realtime Down Campaign");
 

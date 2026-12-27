@@ -12,6 +12,7 @@ export interface LeadsQuery {
   pageSize: PageSize;
   search: string;
   campaign: string;
+  qrCodeId: string;
   score: "" | LeadScore;
   status: "" | StatusKey;
   from: string;
@@ -67,6 +68,7 @@ export function parseLeadsQuery(
   const page =
     Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
   const rawCampaign = (params.get("campaign") ?? "").trim();
+  const rawQrCodeId = (params.get("qrCodeId") ?? "").trim();
   const rawScore = (params.get("score") ?? "").trim().toLowerCase();
   const rawStatus = (params.get("status") ?? "").trim().toLowerCase();
   const score: "" | LeadScore =
@@ -84,6 +86,7 @@ export function parseLeadsQuery(
     pageSize: parsePageSize(params.get("pageSize")),
     search: (params.get("search") ?? "").trim().slice(0, 200),
     campaign: UUID_RE.test(rawCampaign) ? rawCampaign : "",
+    qrCodeId: UUID_RE.test(rawQrCodeId) ? rawQrCodeId : "",
     score,
     status,
     from: normalizeLeadsDate(params.get("from"), now),
@@ -95,6 +98,7 @@ export function serializeLeadsQuery(query: LeadsQuery): string {
   const params = new URLSearchParams();
   if (query.search) params.set("search", query.search);
   if (query.campaign) params.set("campaign", query.campaign);
+  if (query.qrCodeId) params.set("qrCodeId", query.qrCodeId);
   if (query.score) params.set("score", query.score);
   if (query.status) params.set("status", query.status);
   if (query.from) params.set("from", query.from);
@@ -112,6 +116,7 @@ export function leadsQueryKey(query: LeadsQuery): string {
     query.pageSize,
     query.search,
     query.campaign,
+    query.qrCodeId,
     query.score,
     query.status,
     query.from,
@@ -125,6 +130,7 @@ export function toLeadQueryParams(query: LeadsQuery): LeadQueryParams {
     pageSize: query.pageSize,
     search: query.search || undefined,
     campaign: query.campaign || undefined,
+    qrCodeId: query.qrCodeId || undefined,
     score: query.score || undefined,
     status: query.status || undefined,
     from: query.from || undefined,
@@ -136,6 +142,7 @@ export function hasActiveLeadFilters(query: LeadsQuery): boolean {
   return Boolean(
     query.search ||
       query.campaign ||
+      query.qrCodeId ||
       query.score ||
       query.status ||
       query.from ||
@@ -146,6 +153,7 @@ export function hasActiveLeadFilters(query: LeadsQuery): boolean {
 /** Mirrors the backend filters so live socket arrivals respect the current view. */
 export function leadMatchesQuery(lead: LeadDTO, query: LeadsQuery): boolean {
   if (query.campaign && lead.campaignId !== query.campaign) return false;
+  if (query.qrCodeId && lead.qrCodeId !== query.qrCodeId) return false;
   if (query.score && lead.score !== query.score) return false;
   if (query.status && lead.status !== query.status) return false;
 

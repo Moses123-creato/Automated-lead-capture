@@ -131,11 +131,16 @@ export async function submitLead(
   campaignId: string,
   clientUuid: string,
   data: Record<string, unknown>,
+  qrToken?: string,
 ): Promise<Response> {
   return fetch(`${baseUrl}/api/public/campaigns/${campaignId}/leads`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_uuid: clientUuid, data }),
+    body: JSON.stringify({
+      client_uuid: clientUuid,
+      data,
+      ...(qrToken === undefined ? {} : { qr_token: qrToken }),
+    }),
   });
 }
 
@@ -146,7 +151,7 @@ export async function closePool(): Promise<void> {
 
 export async function truncateAll(): Promise<void> {
   const { getPool } = await import("@lead-capture/db");
-  await getPool().query("TRUNCATE leads, campaigns");
+  await getPool().query("TRUNCATE leads, qr_codes, campaigns");
 }
 
 export async function countLeads(): Promise<number> {

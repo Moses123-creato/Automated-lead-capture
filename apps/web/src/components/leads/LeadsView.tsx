@@ -8,6 +8,7 @@ import {
   ApiError,
   listCampaigns,
   listLeads,
+  listQrCodes,
   type CampaignDTO,
   type LeadDTO,
   type LeadListResponse,
@@ -74,6 +75,7 @@ export default function LeadsView() {
 
   const [campaigns, setCampaigns] = useState<CampaignDTO[] | null>(null);
   const [campaignsError, setCampaignsError] = useState<string | null>(null);
+  const [qrLabel, setQrLabel] = useState<string | null>(null);
   const [result, setResult] = useState<LeadsResult | null>(null);
   const [leadsError, setLeadsError] = useState<LeadsError | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -140,6 +142,38 @@ export default function LeadsView() {
       controller.abort();
     };
   }, [reloadToken, reconnectCount, router]);
+
+  useEffect(() => {
+    if (!query.qrCodeId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear the chip label when the QR filter is removed from the URL.
+      setQrLabel(null);
+      return;
+    }
+    const token = getToken();
+    if (!token) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    listQrCodes(token, undefined, controller.signal)
+      .then(({ qrCodes }) => {
+        if (cancelled) return;
+        const match = qrCodes.find((qr) => qr.id === query.qrCodeId);
+        setQrLabel(match?.label ?? null);
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        if (caught instanceof DOMException && caught.name === "AbortError") {
+          return;
+        }
+        if (caught instanceof ApiError && caught.status === 401) {
+          clearToken();
+          router.replace("/login");
+        }
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [query.qrCodeId, router]);
 
   useEffect(() => {
     const token = getToken();
@@ -241,6 +275,7 @@ export default function LeadsView() {
       ...query,
       search: "",
       campaign: "",
+      qrCodeId: "",
       score: "",
       status: "",
       from: "",
@@ -316,6 +351,7 @@ export default function LeadsView() {
     let count = 0;
     if (query.search) count += 1;
     if (query.campaign) count += 1;
+    if (query.qrCodeId) count += 1;
     if (query.score) count += 1;
     if (query.status) count += 1;
     if (query.from) count += 1;
@@ -370,12 +406,31 @@ export default function LeadsView() {
         key: "campaign",
         header: "Campaign",
         render: (lead) => (
-          <span
-            className="block max-w-[210px] truncate text-[13px] font-medium text-[var(--text-muted)]"
-            title={lead.campaignName}
-          >
-            {lead.campaignName || "—"}
-          </span>
+          <div className="max-w-[210px] min-w-0">
+            <span
+              className="block truncate text-[13px] font-medium text-[var(--text-muted)]"
+              title={lead.campaignName}
+            >
+              {lead.campaignName || "—"}
+            </span>
+            <span
+              className="leads-source-line"
+              title={
+                lead.qrCodeId
+                  ? lead.qrLabel ?? "QR code"
+                  : "Direct form or pre-feature submission"
+              }
+            >
+              {lead.qrCodeId ? (
+                <>
+                  <span className="leads-source-dot" aria-hidden="true" />
+                  QR · {lead.qrLabel ?? "QR code"}
+                </>
+              ) : (
+                "Direct"
+              )}
+            </span>
+          </div>
         ),
       },
       {
@@ -443,6 +498,10 @@ export default function LeadsView() {
 
   const filtersActive = hasActiveLeadFilters(query);
   const total = result?.pagination.total ?? 0;
+  const displayedQrLabel =
+    qrLabel ??
+    result?.leads.find((lead) => lead.qrCodeId === query.qrCodeId)?.qrLabel ??
+    null;
 
   const emptyState = filtersActive ? (
     <EmptyState
@@ -541,6 +600,7 @@ export default function LeadsView() {
           <LeadsFilters
             query={query}
             campaigns={campaigns}
+            qrLabel={displayedQrLabel}
             searchInput={searchInput}
             pending={pending}
             activeFilterCount={activeFilterCount}

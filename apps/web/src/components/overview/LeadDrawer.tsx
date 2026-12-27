@@ -107,6 +107,25 @@ export function LeadDrawer({ lead, campaign, onClose }: LeadDrawerProps) {
               {titleCaseStatus(lead.status)}
             </div>
           </div>
+          <div className="col-span-2 min-w-0 border-t border-white/[0.06] pt-3">
+            <div className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-[var(--text-faint)]">
+              Source
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold leading-[18px] text-[var(--text)]">
+              {lead.qrCodeId ? (
+                <>
+                  <span className="badge badge-accent">QR code</span>
+                  <span className="break-words">
+                    {lead.qrLabel ?? "QR code"}
+                  </span>
+                </>
+              ) : (
+                <span className="text-[var(--text-muted)]">
+                  Direct form or pre-feature submission
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
         <div>

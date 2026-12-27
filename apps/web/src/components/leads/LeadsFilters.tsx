@@ -14,6 +14,7 @@ import { Input, Select } from "@/components/ui/FormFields";
 interface LeadsFiltersProps {
   query: LeadsQuery;
   campaigns: CampaignDTO[] | null;
+  qrLabel: string | null;
   searchInput: string;
   pending: boolean;
   activeFilterCount: number;
@@ -25,6 +26,7 @@ interface LeadsFiltersProps {
 export function LeadsFilters({
   query,
   campaigns,
+  qrLabel,
   searchInput,
   pending,
   activeFilterCount,
@@ -195,6 +197,24 @@ export function LeadsFilters({
           ) : null}
         </div>
       </div>
+      {query.qrCodeId ? (
+        <div className="leads-qr-filter-row">
+          <span className="leads-filter-chip leads-qr-chip">
+            <span className="min-w-0 truncate" title={qrLabel ?? "Selected QR code"}>
+              QR: {qrLabel ?? "Selected QR code"}
+            </span>
+            <button
+              type="button"
+              className="leads-qr-chip-clear"
+              aria-label="Clear QR code filter"
+              title="Clear QR code filter"
+              onClick={() => onFilterChange({ qrCodeId: "" })}
+            >
+              <X size={13} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

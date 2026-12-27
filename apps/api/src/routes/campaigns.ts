@@ -10,6 +10,7 @@ import {
 import { getPool } from "@lead-capture/db";
 import { logger } from "../config/logger.js";
 import { HttpError } from "../lib/http-error.js";
+import { generateQrArtifacts, insertQrCode } from "../lib/qr-codes.js";
 import { requireAdmin } from "../middleware/require-admin.js";
 
 interface CampaignRow {
@@ -40,16 +41,36 @@ campaignsRouter.use(requireAdmin);
 
 campaignsRouter.post("/", async (req, res) => {
   const input = campaignCreateSchema.parse(req.body);
+  const artifacts = await generateQrArtifacts();
 
-  const result = await getPool().query<CampaignRow>(
-    `INSERT INTO campaigns (name, field_schema)
-     VALUES ($1, $2::jsonb)
-     RETURNING ${CAMPAIGN_COLUMNS}`,
-    [input.name, JSON.stringify(DEFAULT_CAMPAIGN_FIELD_SCHEMA)],
-  );
-  const row = result.rows[0];
-  if (!row) {
-    throw new HttpError(500, "INTERNAL_ERROR", "Campaign could not be created.");
+  const client = await getPool().connect();
+  let row: CampaignRow | undefined;
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<CampaignRow>(
+      `INSERT INTO campaigns (name, field_schema)
+       VALUES ($1, $2::jsonb)
+       RETURNING ${CAMPAIGN_COLUMNS}`,
+      [input.name, JSON.stringify(DEFAULT_CAMPAIGN_FIELD_SCHEMA)],
+    );
+    row = result.rows[0];
+    if (!row) {
+      throw new HttpError(500, "INTERNAL_ERROR", "Campaign could not be created.");
+    }
+    await insertQrCode(client, {
+      campaignId: row.id,
+      clientId: null,
+      label: "Main QR",
+      makePrimary: true,
+      createdBy: req.admin?.id ?? null,
+      artifacts,
+    });
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
   }
 
   logger.info({ campaignId: row.id }, "Campaign created");

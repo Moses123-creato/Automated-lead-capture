@@ -19,6 +19,8 @@ interface LeadRow {
   score: string | null;
   status: string;
   created_at: Date;
+  qr_code_id: string | null;
+  qr_label: string | null;
   total_count: string;
 }
 
@@ -31,6 +33,7 @@ interface ExportLeadRow {
   score: string | null;
   status: string;
   created_at: Date;
+  qr_label: string | null;
 }
 
 interface CampaignSchemaRow {
@@ -42,7 +45,6 @@ interface ExportColumn {
   key: string;
   label: string;
   type?: FieldDefinition["type"];
-  meta?: "score" | "status" | "campaign" | "arrived" | "leadId";
 }
 
 const exportQuerySchema = leadQuerySchema.omit({ page: true, pageSize: true });
@@ -52,6 +54,7 @@ function buildLeadFilters(
     campaign?: string;
     status?: string;
     score?: LeadScore;
+    qrCodeId?: string;
     from?: string;
     to?: string;
     search?: string;
@@ -70,6 +73,10 @@ function buildLeadFilters(
   if (query.score !== undefined) {
     values.push(query.score);
     where.push(`l.score = $${values.length}`);
+  }
+  if (query.qrCodeId !== undefined) {
+    values.push(query.qrCodeId);
+    where.push(`l.qr_code_id = $${values.length}`);
   }
   if (query.from !== undefined) {
     values.push(query.from);
@@ -113,17 +120,6 @@ function slugifyFilename(value: string): string {
   );
 }
 
-function exportScoreLabel(score: string | null): string {
-  if (!score) return "Unscored";
-  return score.charAt(0).toUpperCase() + score.slice(1);
-}
-
-function exportStatusLabel(status: string): string {
-  return status
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function mapLead(row: LeadRow): LeadDTO {
   return {
     id: row.id,
@@ -134,6 +130,8 @@ function mapLead(row: LeadRow): LeadDTO {
     score: (row.score as LeadScore | null) ?? null,
     status: row.status,
     createdAt: row.created_at.toISOString(),
+    qrCodeId: row.qr_code_id,
+    qrLabel: row.qr_label,
   };
 }
 
@@ -188,9 +186,11 @@ leadsRouter.get("/export", async (req, res) => {
 
   const result = await getPool().query<ExportLeadRow>(
     `SELECT l.id, l.campaign_id, l.client_uuid, l.data, l.score, l.status, l.created_at,
+            l.qr_code_id, q.label AS qr_label,
             c.name AS campaign_name
        FROM leads l
        JOIN campaigns c ON c.id = l.campaign_id
+       LEFT JOIN qr_codes q ON q.id = l.qr_code_id
       ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY l.created_at DESC, l.id DESC`,
     values,
@@ -210,14 +210,6 @@ leadsRouter.get("/export", async (req, res) => {
       }
     }
   }
-  columns.push(
-    { key: "__score", label: "Score", meta: "score" },
-    { key: "__status", label: "Status", meta: "status" },
-    { key: "__campaign", label: "Campaign", meta: "campaign" },
-    { key: "__arrived", label: "Arrived at", meta: "arrived" },
-    { key: "__lead_id", label: "Lead ID", meta: "leadId" },
-  );
-
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Lead Capture Engine";
   workbook.title = campaignName ? `${campaignName} — leads export` : "All campaigns — leads export";
@@ -247,20 +239,13 @@ leadsRouter.get("/export", async (req, res) => {
 
   const sampleValues: string[][] = columns.map((column) => [column.label]);
   result.rows.forEach((lead, rowIndex) => {
-    const valuesForRow: ExcelJS.CellValue[] = columns.map((column) => {
-      if (column.meta === "score") return exportScoreLabel(lead.score);
-      if (column.meta === "status") return exportStatusLabel(lead.status);
-      if (column.meta === "campaign") return lead.campaign_name;
-      if (column.meta === "arrived") return lead.created_at;
-      if (column.meta === "leadId") return lead.id;
-      return exportCellValue(lead.data?.[column.key], column.type);
-    });
+    const valuesForRow: ExcelJS.CellValue[] = columns.map((column) =>
+      exportCellValue(lead.data?.[column.key], column.type),
+    );
     const row = worksheet.addRow(valuesForRow);
     columns.forEach((column, columnIndex) => {
       const cell = row.getCell(columnIndex + 1);
-      if (column.meta === "arrived") {
-        cell.numFmt = "yyyy-mm-dd hh:mm";
-      } else if (column.type === "date" && cell.value instanceof Date) {
+      if (column.type === "date" && cell.value instanceof Date) {
         cell.numFmt = "yyyy-mm-dd";
       }
       if (rowIndex % 2 === 1) {
@@ -330,10 +315,12 @@ leadsRouter.get("/", async (req, res) => {
 
   const result = await getPool().query<LeadRow>(
     `SELECT l.id, l.campaign_id, l.client_uuid, l.data, l.score, l.status, l.created_at,
+            l.qr_code_id, q.label AS qr_label,
             c.name AS campaign_name,
             COUNT(*) OVER() AS total_count
        FROM leads l
        JOIN campaigns c ON c.id = l.campaign_id
+       LEFT JOIN qr_codes q ON q.id = l.qr_code_id
       ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY l.created_at DESC, l.id DESC
       LIMIT $${limitIndex} OFFSET $${offsetIndex}`,

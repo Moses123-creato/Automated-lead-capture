@@ -19,6 +19,18 @@ const envSchema = z.object({
   WEB_ORIGIN: z
     .url({ error: "WEB_ORIGIN must be a valid URL." })
     .default("http://localhost:3001"),
+  PUBLIC_URL: z.preprocess(
+    (value) => {
+      if (typeof value === "string" && value.trim() !== "") {
+        return value.trim();
+      }
+      return process.env.NODE_ENV === "production" ? undefined : "http://localhost:3001";
+    },
+    z.url({
+      protocol: /^https?$/,
+      error: "PUBLIC_URL must be a valid absolute http(s) URL.",
+    }),
+  ),
   DATABASE_URL: z
     .string({ error: "DATABASE_URL is required." })
     .min(1, { error: "DATABASE_URL is required." }),
@@ -36,6 +48,16 @@ const envSchema = z.object({
     .int({ error: "LEAD_RATE_LIMIT_WINDOW_MS must be a whole number." })
     .positive({ error: "LEAD_RATE_LIMIT_WINDOW_MS must be positive." })
     .default(900000),
+}).superRefine((value, ctx) => {
+  if (value.NODE_ENV !== "production") return;
+  const hostname = new URL(value.PUBLIC_URL).hostname;
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["PUBLIC_URL"],
+      message: "PUBLIC_URL must use the public production domain, not localhost or 127.0.0.1.",
+    });
+  }
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

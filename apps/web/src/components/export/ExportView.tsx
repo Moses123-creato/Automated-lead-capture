@@ -36,7 +36,6 @@ import { useToast } from "@/components/ui/Toast";
 import { ExportSkeleton } from "@/components/loading/ExportSkeleton";
 
 const ALL_CAMPAIGNS = "all";
-const SYSTEM_COLUMNS = ["Score", "Status", "Campaign", "Arrived at", "Lead ID"];
 
 interface LeadCountState {
   key: string;
@@ -96,7 +95,7 @@ export default function ExportView() {
 
   const hasData = campaigns !== null;
   const initialLoading = loading && !hasData;
-  const columnCount = previewFields.length + SYSTEM_COLUMNS.length;
+  const columnCount = previewFields.length;
 
   useEffect(() => {
     const token = getToken();
@@ -563,8 +562,7 @@ export default function ExportView() {
                   aria-hidden="true"
                 />
                 <p className="text-[12px] leading-[18px] text-[var(--text-faint)]">
-                  Includes every submitted form field plus score, status,
-                  campaign, arrival time and lead ID.
+                  Includes every submitted form field.
                 </p>
               </div>
             </GlassCard>
@@ -579,8 +577,7 @@ export default function ExportView() {
               <Badge tone="neutral">{columnCount} columns</Badge>
             </div>
             <p className="mt-2 max-w-2xl text-[13px] leading-[19px] text-[var(--text-muted)]">
-              Response columns follow the campaign form order. System columns
-              are added at the end.
+              Response columns follow the campaign form order.
             </p>
 
             <div className="mt-5">
@@ -624,19 +621,6 @@ export default function ExportView() {
                   No form fields found for this selection.
                 </p>
               )}
-            </div>
-
-            <div className="mt-5">
-              <div className="eyebrow eyebrow-muted mb-3">
-                SYSTEM COLUMNS
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {SYSTEM_COLUMNS.map((column) => (
-                  <span key={column} className="badge badge-neutral">
-                    {column}
-                  </span>
-                ))}
-              </div>
             </div>
           </GlassCard>
         </>

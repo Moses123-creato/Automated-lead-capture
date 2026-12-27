@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
 import {
   ArrowRight,
   CalendarDays,
@@ -13,17 +12,14 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import {
-  publicFormUrl,
-  qrDownloadFilename,
-  type CampaignDTO,
-} from "@/lib/api";
+import { qrArtifactFilename, type CampaignDTO } from "@/lib/api";
 import { formatLongDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { GlassCard } from "@/components/ui/Glass";
 import { useToast } from "@/components/ui/Toast";
+import { usePrimaryQr } from "@/components/qr/usePrimaryQr";
 
 export type LeadCountState =
   | { status: "loading" }
@@ -47,28 +43,40 @@ export function CampaignCard({
 }: CampaignCardProps) {
   const { toast } = useToast();
   const [qrPending, setQrPending] = useState(false);
-  const url = publicFormUrl(campaign.id);
+  const primaryQr = usePrimaryQr(campaign.id);
+  const publicUrl = primaryQr.qr?.publicUrl ?? null;
+  const qrLoading = primaryQr.status === "loading";
+  const qrUnavailableTitle =
+    primaryQr.status === "loading"
+      ? "Loading stored QR code…"
+      : primaryQr.status === "empty"
+        ? "No active QR code yet. Open QR Codes to create one."
+        : primaryQr.status === "error"
+          ? primaryQr.error ?? "Could not load the stored QR code."
+          : undefined;
   const fieldCount = campaign.fieldSchema.length;
   const countReady = count.status === "ready";
   const deleteDisabled = !countReady;
 
   async function handleDownloadQr() {
-    if (qrPending) return;
+    if (qrPending || !primaryQr.qr || !primaryQr.blob) return;
     setQrPending(true);
     try {
-      const dataUrl = await QRCode.toDataURL(url, {
-        width: 264,
-        margin: 1,
-        errorCorrectionLevel: "M",
-      });
+      const dataUrl = URL.createObjectURL(primaryQr.blob);
       const link = document.createElement("a");
       link.href = dataUrl;
-      link.download = qrDownloadFilename(campaign);
+      link.download = qrArtifactFilename(
+        primaryQr.qr.campaignName,
+        primaryQr.qr.label,
+        primaryQr.qr.publicToken,
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(dataUrl), 1000);
+      toast("PNG downloaded", "success");
     } catch {
-      toast("Couldn't generate QR code. Try again.", "error");
+      toast("Could not download the QR code. Please try again.", "error");
     } finally {
       setQrPending(false);
     }
@@ -181,11 +189,12 @@ export function CampaignCard({
           View leads
         </Link>
         <CopyButton
-          value={url}
+          value={publicUrl ?? ""}
           label="Copy link"
           variant="glass"
           size="md"
-          onCopy={() => toast("Link copied", "success")}
+          disabled={!publicUrl}
+          onCopy={() => toast("QR link copied", "success")}
           onError={() =>
             toast("Couldn't copy the link. Copy it manually instead.", "error")
           }
@@ -193,8 +202,9 @@ export function CampaignCard({
         <Button
           variant="glass"
           onClick={handleDownloadQr}
-          loading={qrPending}
-          disabled={qrPending}
+          loading={qrPending || qrLoading}
+          disabled={qrPending || qrLoading || !primaryQr.qr || !primaryQr.blob}
+          title={qrUnavailableTitle}
           icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
           aria-label={`Download QR code for ${campaign.name}`}
         >

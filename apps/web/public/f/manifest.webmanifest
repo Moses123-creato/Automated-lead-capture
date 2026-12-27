@@ -1,0 +1,19 @@
+{
+  "id": "/f/form",
+  "name": "Lead Capture Engine — Admissions",
+  "short_name": "Admissions",
+  "description": "Submit your details for an admissions event.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1428",
+  "theme_color": "#0b1428",
+  "icons": [
+    {
+      "src": "/f/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
 import {
   ArrowRight,
   Download,
@@ -10,17 +8,14 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import {
-  publicFormUrl,
-  qrDownloadFilename,
-  type CampaignDTO,
-} from "@/lib/api";
+import { qrArtifactFilename, type CampaignDTO } from "@/lib/api";
 import { formatLongDate } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
 import { ChartHeading } from "@/components/ui/ChartCard";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { GlassCard } from "@/components/ui/Glass";
+import { usePrimaryQr } from "@/components/qr/usePrimaryQr";
 
 interface ShareCardProps {
   campaign: CampaignDTO;
@@ -29,59 +24,30 @@ interface ShareCardProps {
 
 export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
   const { toast } = useToast();
-  const url = publicFormUrl(campaign.id);
-  const [attempt, setAttempt] = useState(0);
-  const qrKey = `${campaign.id}:${attempt}`;
-  const [qr, setQr] = useState<{
-    key: string;
-    dataUrl: string | null;
-    error: string | null;
-  }>({ key: qrKey, dataUrl: null, error: null });
-
-  useEffect(() => {
-    const key = `${campaign.id}:${attempt}`;
-    let cancelled = false;
-
-    QRCode.toDataURL(publicFormUrl(campaign.id), {
-      width: 264,
-      margin: 1,
-      errorCorrectionLevel: "M",
-    })
-      .then((dataUrl) => {
-        if (!cancelled) setQr({ key, dataUrl, error: null });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setQr({
-            key,
-            dataUrl: null,
-            error: "Could not generate the QR code.",
-          });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [campaign.id, attempt]);
-
-  const currentQr = qr.key === qrKey ? qr : null;
-  const qrDataUrl = currentQr?.dataUrl ?? null;
-  const qrError = currentQr?.error ?? null;
+  const primaryQr = usePrimaryQr(campaign.id);
+  const publicUrl = primaryQr.qr?.publicUrl ?? null;
+  const loading = primaryQr.status === "loading";
 
   const copyFailed = () =>
-    toast("Could not copy the link. Copy it manually instead.", "error");
-  const copied = () => toast("Link copied", "success");
+    toast("Could not copy the QR link. Copy it manually instead.", "error");
+  const copied = () => toast("QR link copied", "success");
 
   function handleDownload() {
-    if (!qrDataUrl) return;
+    if (!primaryQr.qr || !primaryQr.blob) return;
     try {
+      const downloadUrl = URL.createObjectURL(primaryQr.blob);
       const link = document.createElement("a");
-      link.href = qrDataUrl;
-      link.download = qrDownloadFilename(campaign);
+      link.href = downloadUrl;
+      link.download = qrArtifactFilename(
+        primaryQr.qr.campaignName,
+        primaryQr.qr.label,
+        primaryQr.qr.publicToken,
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      toast("PNG downloaded", "success");
     } catch {
       toast("Could not download the QR code. Please try again.", "error");
     }
@@ -121,23 +87,35 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
 
       <div className="mt-4 flex justify-center">
         <div className="qr-tile">
-          {qrDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Generated data URL QR preview
+          {primaryQr.status === "ready" && primaryQr.previewUrl && primaryQr.qr ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Stored authenticated QR PNG blob URL
             <img
-              src={qrDataUrl}
-              alt={`QR code for ${campaign.name}`}
+              src={primaryQr.previewUrl}
+              alt={`QR code for ${campaign.name} — ${primaryQr.qr.label}`}
               width={132}
               height={132}
             />
-          ) : qrError ? (
+          ) : primaryQr.status === "empty" ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-xl bg-[#f4f6fb] px-2 text-center">
+              <p className="text-[11.5px] font-semibold leading-4 text-[#3c4560]">
+                No active QR code yet
+              </p>
+              <Link
+                href="/dashboard/qr"
+                className="text-[11px] font-semibold leading-4 text-[#1c2742] underline"
+              >
+                Open QR Codes
+              </Link>
+            </div>
+          ) : primaryQr.status === "error" ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl bg-[#f4f6fb] px-2 text-center">
               <p className="text-[11.5px] font-semibold leading-4 text-[#3c4560]">
-                {qrError}
+                {primaryQr.error ?? "Could not load the QR code."}
               </p>
               <button
                 type="button"
                 className="rounded-lg border border-[#c9d2e6] px-2.5 py-1 text-[11.5px] font-semibold text-[#1c2742]"
-                onClick={() => setAttempt((value) => value + 1)}
+                onClick={primaryQr.retry}
               >
                 Try again
               </button>
@@ -145,7 +123,7 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
           ) : (
             <div
               className="skeleton h-[132px] w-[132px] rounded-xl"
-              aria-label="Generating QR code"
+              aria-label="Loading stored QR code"
               role="status"
             />
           )}
@@ -153,16 +131,27 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
       </div>
 
       <div className="mt-4 flex items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.035] py-2 pl-3 pr-1.5">
-        <span
-          className="min-w-0 flex-1 truncate text-[12px] leading-[18px] font-medium text-[var(--text-muted)]"
-          title={url}
-        >
-          {url}
-        </span>
+        {loading ? (
+          <span
+            className="min-w-0 flex-1"
+            aria-busy="true"
+            aria-label="Loading public QR link"
+          >
+            <span className="skeleton block h-4 w-full max-w-[220px]" />
+          </span>
+        ) : (
+          <span
+            className="min-w-0 flex-1 truncate text-[12px] leading-[18px] font-medium text-[var(--text-muted)]"
+            title={publicUrl ?? undefined}
+          >
+            {publicUrl ?? "No active QR link available"}
+          </span>
+        )}
         <CopyButton
-          value={url}
-          label="Copy campaign link"
+          value={publicUrl ?? ""}
+          label="Copy QR link"
           iconOnly
+          disabled={!publicUrl}
           className="shrink-0"
           onCopy={copied}
           onError={copyFailed}
@@ -171,10 +160,11 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
 
       <div className="mt-3 flex flex-wrap gap-2">
         <CopyButton
-          value={url}
+          value={publicUrl ?? ""}
           label="Copy link"
           variant="glass"
           size="sm"
+          disabled={!publicUrl}
           className="flex-1 whitespace-nowrap"
           onCopy={copied}
           onError={copyFailed}
@@ -184,20 +174,33 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
           size="sm"
           className="flex-1 whitespace-nowrap"
           onClick={handleDownload}
-          disabled={!qrDataUrl}
+          loading={loading}
+          disabled={!primaryQr.blob || !primaryQr.qr}
           icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
         >
           Download PNG
         </Button>
-        <a
-          className="btn btn-glass btn-sm flex-1 whitespace-nowrap"
-          href={url || publicFormUrl(campaign.id)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
-          Open form
-        </a>
+        {publicUrl ? (
+          <a
+            className="btn btn-glass btn-sm flex-1 whitespace-nowrap"
+            href={publicUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
+            Open form
+          </a>
+        ) : (
+          <Button
+            variant="glass"
+            size="sm"
+            className="flex-1 whitespace-nowrap"
+            disabled
+            icon={<ExternalLink size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            Open form
+          </Button>
+        )}
       </div>
 
       <Link
@@ -220,15 +223,27 @@ export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
             New campaign
           </Link>
-          <a
-            className="quick-action"
-            href={url || publicFormUrl(campaign.id)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
-            Open form
-          </a>
+          {publicUrl ? (
+            <a
+              className="quick-action"
+              href={publicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
+              Open form
+            </a>
+          ) : (
+            <span
+              className="quick-action"
+              aria-disabled="true"
+              title="No active QR code available."
+              style={{ opacity: 0.5, cursor: "not-allowed" }}
+            >
+              <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
+              Open form
+            </span>
+          )}
           <Link className="quick-action" href="/dashboard/leads">
             <Users size={16} strokeWidth={2} aria-hidden="true" />
             View leads

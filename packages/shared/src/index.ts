@@ -134,6 +134,28 @@ export const campaignUpdateSchema = z
 
 export type CampaignUpdateInput = z.infer<typeof campaignUpdateSchema>;
 
+export const qrCodeCreateSchema = z.strictObject({
+  label: z
+    .string({ error: "Label is required." })
+    .trim()
+    .min(1, { error: "Label is required." })
+    .max(80, { error: "Label must be 80 characters or fewer." }),
+  makePrimary: z.boolean({ error: "makePrimary must be true or false." }).optional(),
+});
+
+export type QrCodeCreateInput = z.infer<typeof qrCodeCreateSchema>;
+
+export const qrCodePatchSchema = z
+  .strictObject({
+    active: z.boolean({ error: "active must be true or false." }).optional(),
+    isPrimary: z.boolean({ error: "isPrimary must be true or false." }).optional(),
+  })
+  .refine((input) => input.active !== undefined || input.isPrimary !== undefined, {
+    error: "Provide active or isPrimary to update.",
+  });
+
+export type QrCodePatchInput = z.infer<typeof qrCodePatchSchema>;
+
 /* -------------------------------------------------------------------------
  * Lead submission contract (built dynamically from a campaign's schema)
  * ---------------------------------------------------------------------- */
@@ -141,11 +163,18 @@ export type CampaignUpdateInput = z.infer<typeof campaignUpdateSchema>;
 export interface LeadSubmission {
   client_uuid: string;
   data: Record<string, unknown>;
+  qr_token?: string;
 }
 
 export interface LeadSubmissionValidator {
   parse(input: unknown): LeadSubmission;
 }
+
+export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{12,32}$/;
+
+export const qrTokenSchema = z
+  .string({ error: "QR token must be text." })
+  .regex(QR_TOKEN_PATTERN, { error: "QR token is invalid." });
 
 function buildFieldValidator(field: FieldDefinition) {
   switch (field.type) {
@@ -200,11 +229,12 @@ export function buildLeadSubmissionValidator(fields: CampaignFieldSchema): LeadS
     const validator = buildFieldValidator(field);
     shape[field.key] = field.required ? validator : validator.optional();
   }
-  const schema = z.object({
+  const schema = z.strictObject({
     client_uuid: z.uuid({ error: "client_uuid must be a valid UUID." }),
     data: z.strictObject(shape, {
       error: "Lead data contains unknown fields.",
     }),
+    qr_token: qrTokenSchema.optional(),
   });
   return schema;
 }
@@ -251,6 +281,9 @@ export const leadQuerySchema = z.object({
   campaign: emptyToUndefined(
     z.uuid({ error: "campaign must be a valid UUID." }).optional(),
   ),
+  qrCodeId: emptyToUndefined(
+    z.uuid({ error: "qrCodeId must be a valid UUID." }).optional(),
+  ),
   status: emptyToUndefined(
     z
       .string({ error: "status must be text." })
@@ -290,6 +323,11 @@ export interface PublicCampaignDTO {
   fields: CampaignFieldSchema;
 }
 
+export interface PublicQrDTO {
+  campaign: PublicCampaignDTO & { updatedAt: string };
+  qr: { token: string; label: string };
+}
+
 export interface LeadDTO {
   id: string;
   campaignId: string;
@@ -299,6 +337,25 @@ export interface LeadDTO {
   score: LeadScore | null;
   status: string;
   createdAt: string;
+  qrCodeId: string | null;
+  qrLabel: string | null;
+}
+
+export interface QrCodeDTO {
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  label: string;
+  publicToken: string;
+  publicUrl: string;
+  isPrimary: boolean;
+  active: boolean;
+  leadCount: number;
+  lastLeadAt: string | null;
+  createdAt: string;
+  deactivatedAt: string | null;
+  artifactSha256: string;
+  artifactSizePx: number;
 }
 
 export interface CreatedLeadDTO {
@@ -307,6 +364,8 @@ export interface CreatedLeadDTO {
   clientUuid: string;
   status: string;
   createdAt: string;
+  qrCodeId: string | null;
+  qrLabel: string | null;
 }
 
 export const LEAD_CREATED_EVENT = "lead:created";

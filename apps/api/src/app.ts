@@ -10,7 +10,8 @@ import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 import { campaignsRouter } from "./routes/campaigns.js";
 import { leadsRouter } from "./routes/leads.js";
-import { publicCampaignsRouter } from "./routes/public-campaigns.js";
+import { publicCampaignsRouter, publicQrRouter } from "./routes/public-campaigns.js";
+import { qrCodesRouter } from "./routes/qr-codes.js";
 
 export function createApp(): express.Express {
   const app = express();
@@ -20,7 +21,7 @@ export function createApp(): express.Express {
   app.use(
     cors({
       origin: env.WEB_ORIGIN,
-      exposedHeaders: ["Content-Disposition"],
+      exposedHeaders: ["Content-Disposition", "ETag", "Retry-After"],
     }),
   );
   app.use(
@@ -55,6 +56,8 @@ export function createApp(): express.Express {
   app.use("/api/campaigns", campaignsRouter);
   app.use("/api/leads", leadsRouter);
   app.use("/api/public/campaigns", publicCampaignsRouter);
+  app.use("/api/public/qr", publicQrRouter);
+  app.use("/api", qrCodesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

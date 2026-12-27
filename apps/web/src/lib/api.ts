@@ -1,17 +1,20 @@
+import {
+  API_URL,
+  ApiError,
+  parseRetryAfterMs,
+  type CreatedLead,
+  type FieldDefinition,
+  type PublicLeadSubmission,
+} from "./offline/transport";
+
+export { API_URL, ApiError, parseRetryAfterMs };
+export type { CreatedLead, FieldDefinition, PublicLeadSubmission };
+
 export type LeadScore = "hot" | "warm" | "cold";
 
 export interface AdminUser {
   id: string;
   email: string;
-}
-
-export interface FieldDefinition {
-  key: string;
-  label: string;
-  type: "text" | "email" | "date" | "select" | "boolean";
-  required: boolean;
-  options: string[];
-  order: number;
 }
 
 export interface CampaignDTO {
@@ -31,6 +34,25 @@ export interface LeadDTO {
   score: LeadScore | null;
   status: string;
   createdAt: string;
+  qrCodeId: string | null;
+  qrLabel: string | null;
+}
+
+export interface QrCodeDTO {
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  label: string;
+  publicToken: string;
+  publicUrl: string;
+  isPrimary: boolean;
+  active: boolean;
+  leadCount: number;
+  lastLeadAt: string | null;
+  createdAt: string;
+  deactivatedAt: string | null;
+  artifactSha256: string;
+  artifactSizePx: number;
 }
 
 export interface LoginResponse {
@@ -53,6 +75,7 @@ export interface LeadQueryParams {
   page?: number;
   pageSize?: number;
   campaign?: string;
+  qrCodeId?: string;
   status?: string;
   score?: LeadScore;
   from?: string;
@@ -60,26 +83,8 @@ export interface LeadQueryParams {
   search?: string;
 }
 
-export const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"
-).replace(/\/$/, "");
-
 export const OVERVIEW_LEAD_LIMIT = 5000;
 const OVERVIEW_PAGE_SIZE = 100;
-
-export class ApiError extends Error {
-  readonly code: string;
-  readonly status: number;
-  readonly details?: unknown;
-
-  constructor(message: string, code: string, status: number, details?: unknown) {
-    super(message);
-    this.name = "ApiError";
-    this.code = code;
-    this.status = status;
-    this.details = details;
-  }
-}
 
 interface RequestOptions {
   token?: string;
@@ -129,6 +134,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       envelope?.error?.code ?? "REQUEST_FAILED",
       response.status,
       envelope?.error?.details,
+      parseRetryAfterMs(response.headers.get("Retry-After")),
     );
   }
 
@@ -230,6 +236,7 @@ export async function listLeads(
 
 export interface LeadExportParams {
   campaign?: string;
+  qrCodeId?: string;
   status?: string;
   score?: LeadScore;
   from?: string;
@@ -363,6 +370,151 @@ export async function fetchOverviewSnapshot(
     leads,
     truncated: reportedTotal > OVERVIEW_LEAD_LIMIT,
   };
+}
+
+export interface PublicCampaign {
+  id: string;
+  name: string;
+  fields: FieldDefinition[];
+}
+
+export async function getPublicCampaign(
+  id: string,
+  signal?: AbortSignal,
+): Promise<PublicCampaign> {
+  return request<PublicCampaign>(
+    `/api/public/campaigns/${encodeURIComponent(id)}`,
+    { signal },
+  );
+}
+
+export async function submitPublicLead(
+  id: string,
+  submission: PublicLeadSubmission,
+  signal?: AbortSignal,
+): Promise<{ lead: CreatedLead }> {
+  return request<{ lead: CreatedLead }>(
+    `/api/public/campaigns/${encodeURIComponent(id)}/leads`,
+    { method: "POST", body: submission, signal },
+  );
+}
+
+export interface PublicQrResponse {
+  campaign: {
+    id: string;
+    name: string;
+    fields: FieldDefinition[];
+    updatedAt: string;
+  };
+  qr: { token: string; label: string };
+}
+
+export async function getPublicQr(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PublicQrResponse> {
+  return request<PublicQrResponse>(
+    `/api/public/qr/${encodeURIComponent(token)}`,
+    { signal },
+  );
+}
+
+export async function listQrCodes(
+  token: string,
+  campaignId?: string,
+  signal?: AbortSignal,
+): Promise<{ qrCodes: QrCodeDTO[] }> {
+  const query = campaignId ? `?campaign=${encodeURIComponent(campaignId)}` : "";
+  return request<{ qrCodes: QrCodeDTO[] }>(`/api/qr-codes${query}`, {
+    token,
+    signal,
+  });
+}
+
+export async function createQrCode(
+  token: string,
+  campaignId: string,
+  input: { label: string; makePrimary?: boolean },
+  signal?: AbortSignal,
+): Promise<{ qrCode: QrCodeDTO }> {
+  return request<{ qrCode: QrCodeDTO }>(
+    `/api/campaigns/${encodeURIComponent(campaignId)}/qr-codes`,
+    { token, method: "POST", body: input, signal },
+  );
+}
+
+export async function updateQrCode(
+  token: string,
+  id: string,
+  input: { active?: boolean; isPrimary?: boolean },
+  signal?: AbortSignal,
+): Promise<{ qrCode: QrCodeDTO }> {
+  return request<{ qrCode: QrCodeDTO }>(
+    `/api/qr-codes/${encodeURIComponent(id)}`,
+    { token, method: "PATCH", body: input, signal },
+  );
+}
+
+export async function fetchQrArtifact(
+  token: string,
+  id: string,
+  format: "png" | "svg" = "png",
+  signal?: AbortSignal,
+): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_URL}/api/qr-codes/${encodeURIComponent(id)}/artifact?format=${format}`,
+      {
+        headers: {
+          Accept: format === "png" ? "image/png" : "image/svg+xml",
+          Authorization: `Bearer ${token}`,
+        },
+        signal,
+      },
+    );
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(
+      "Could not reach the server. Check your connection and try again.",
+      "NETWORK_ERROR",
+      0,
+    );
+  }
+  if (!response.ok) {
+    let payload: {
+      error?: { code?: string; message?: string; details?: unknown };
+    } | null = null;
+    try {
+      payload = (await response.json()) as {
+        error?: { code?: string; message?: string; details?: unknown };
+      };
+    } catch {
+      payload = null;
+    }
+    throw new ApiError(
+      payload?.error?.message ?? `QR image failed with status ${response.status}.`,
+      payload?.error?.code ?? "QR_ARTIFACT_FAILED",
+      response.status,
+      payload?.error?.details,
+    );
+  }
+  return response.blob();
+}
+
+export function qrArtifactFilename(
+  campaignName: string,
+  label: string,
+  publicToken: string,
+): string {
+  const slug = (value: string) =>
+    value
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 36) || "qr";
+  return `qr-${slug(campaignName)}-${slug(label)}-${publicToken}.png`;
 }
 
 export function publicFormUrl(campaignId: string): string {

@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/dist
+**/.next
+coverage
+.git
+.env
+.env.*
+!.env.example
+opensrc
+glassmorphism-reference
+Montserrat
+RANDOM
+*.log
+*.tsbuildinfo

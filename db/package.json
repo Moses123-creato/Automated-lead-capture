@@ -20,11 +20,11 @@
     "migrate:create": "node-pg-migrate create --migrations-dir migrations --envPath ../.env --migration-file-language sql"
   },
   "dependencies": {
+    "node-pg-migrate": "9.0.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/pg": "8.15.6",
-    "node-pg-migrate": "9.0.1",
     "typescript": "5.9.3"
   }
 }

@@ -12,7 +12,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { qrArtifactFilename, type CampaignDTO } from "@/lib/api";
+import { publicFormUrl, qrArtifactFilename, type CampaignDTO } from "@/lib/api";
 import { formatLongDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Button, buttonVariants } from "@/components/ui/Button";
@@ -44,7 +44,11 @@ export function CampaignCard({
   const { toast } = useToast();
   const [qrPending, setQrPending] = useState(false);
   const primaryQr = usePrimaryQr(campaign.id);
-  const publicUrl = primaryQr.qr?.publicUrl ?? null;
+  const publicUrl = primaryQr.qr
+    ? primaryQr.qr.campaignSlug
+      ? publicFormUrl(primaryQr.qr.campaignSlug)
+      : primaryQr.qr.publicUrl
+    : null;
   const qrLoading = primaryQr.status === "loading";
   const qrUnavailableTitle =
     primaryQr.status === "loading"

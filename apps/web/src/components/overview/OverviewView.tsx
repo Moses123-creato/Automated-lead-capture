@@ -163,7 +163,7 @@ export default function OverviewView() {
   const latestCampaign =
     campaigns && campaigns.length > 0 ? campaigns[0] : null;
   const openFormUrl = latestCampaign
-    ? publicFormUrl(latestCampaign.id)
+    ? publicFormUrl(latestCampaign.slug ?? latestCampaign.id)
     : null;
 
   const selectedCampaign = selectedLead

@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import {
   buildLeadSubmissionValidator,
+  CAMPAIGN_SLUG_PATTERN,
   LEAD_CREATED_EVENT,
   QR_TOKEN_PATTERN,
   type CampaignFieldSchema,
@@ -16,6 +17,9 @@ import { emitToAdmins } from "../realtime/socket.js";
 import { HttpError } from "../lib/http-error.js";
 
 const idParamSchema = z.uuid({ error: "Campaign id must be a valid UUID." });
+const slugParamSchema = z
+  .string({ error: "Campaign slug must be text." })
+  .regex(CAMPAIGN_SLUG_PATTERN, { error: "Campaign slug is invalid." });
 
 /**
  * Public submission endpoint limiter. Defaults are sized for a whole
@@ -109,6 +113,23 @@ publicCampaignsRouter.get("/:id", async (req, res) => {
   const result = await getPool().query<CampaignFormRow>(
     "SELECT id, name, field_schema, updated_at FROM campaigns WHERE id = $1",
     [id],
+  );
+  const campaign = result.rows[0];
+  if (!campaign) {
+    throw new HttpError(404, "CAMPAIGN_NOT_FOUND", "Campaign not found.");
+  }
+
+  const fields = [...campaign.field_schema].sort((a, b) => a.order - b.order);
+  res.setHeader("Cache-Control", "no-store");
+  res.status(200).json({ id: campaign.id, name: campaign.name, fields });
+});
+
+publicCampaignsRouter.get("/slug/:slug", async (req, res) => {
+  const slug = slugParamSchema.parse(req.params.slug);
+
+  const result = await getPool().query<CampaignFormRow>(
+    "SELECT id, name, field_schema, updated_at FROM campaigns WHERE slug = $1",
+    [slug],
   );
   const campaign = result.rows[0];
   if (!campaign) {

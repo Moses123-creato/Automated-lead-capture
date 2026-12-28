@@ -5,7 +5,7 @@ import {
   ExternalLink,
   Printer,
 } from "lucide-react";
-import { qrArtifactFilename, type CampaignDTO } from "@/lib/api";
+import { publicFormUrl, qrArtifactFilename, type CampaignDTO } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { ChartHeading } from "@/components/ui/ChartCard";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -16,7 +16,11 @@ import { usePrimaryQr } from "@/components/qr/usePrimaryQr";
 export function CampaignQrPanel({ campaign }: { campaign: CampaignDTO }) {
   const { toast } = useToast();
   const primaryQr = usePrimaryQr(campaign.id);
-  const publicUrl = primaryQr.qr?.publicUrl ?? null;
+  const tokenPublicUrl = primaryQr.qr?.publicUrl ?? null;
+  const publicUrl =
+    primaryQr.qr?.campaignSlug
+      ? publicFormUrl(primaryQr.qr.campaignSlug)
+      : tokenPublicUrl;
   const loading = primaryQr.status === "loading";
   const ready =
     primaryQr.status === "ready" &&
@@ -193,7 +197,7 @@ export function CampaignQrPanel({ campaign }: { campaign: CampaignDTO }) {
         </div>
       </GlassCard>
 
-      {ready && primaryQr.qr && primaryQr.previewUrl && publicUrl ? (
+      {ready && primaryQr.qr && primaryQr.previewUrl && tokenPublicUrl ? (
         <div className="campaign-print-sheet" aria-hidden="true">
           <div className="campaign-print-sheet-inner">
             <p className="campaign-print-kicker">PUBLIC FORM QR</p>
@@ -207,7 +211,7 @@ export function CampaignQrPanel({ campaign }: { campaign: CampaignDTO }) {
               height={264}
             />
             <p className="campaign-print-hint">Scan to open the public form</p>
-            <p className="campaign-print-url">{publicUrl}</p>
+            <p className="campaign-print-url">{tokenPublicUrl}</p>
           </div>
         </div>
       ) : null}

@@ -109,6 +109,7 @@ interface QrCodeRow {
   id: string;
   campaign_id: string;
   campaign_name: string;
+  campaign_slug: string | null;
   label: string;
   public_token: string;
   public_url: string;
@@ -127,6 +128,7 @@ const QR_CODE_SELECT = `
     q.id,
     q.campaign_id,
     c.name AS campaign_name,
+    c.slug AS campaign_slug,
     q.label,
     q.public_token,
     q.public_url,
@@ -143,13 +145,14 @@ const QR_CODE_SELECT = `
   LEFT JOIN leads l ON l.qr_code_id = q.id
 `;
 
-const QR_CODE_GROUP_BY = "GROUP BY q.id, c.id, c.name, c.created_at";
+const QR_CODE_GROUP_BY = "GROUP BY q.id, c.id, c.name, c.slug, c.created_at";
 
 function mapQrCode(row: QrCodeRow): QrCodeDTO {
   return {
     id: row.id,
     campaignId: row.campaign_id,
     campaignName: row.campaign_name,
+    campaignSlug: row.campaign_slug,
     label: row.label,
     publicToken: row.public_token,
     publicUrl: row.public_url,

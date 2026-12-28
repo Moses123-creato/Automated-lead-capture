@@ -8,7 +8,7 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { qrArtifactFilename, type CampaignDTO } from "@/lib/api";
+import { publicFormUrl, qrArtifactFilename, type CampaignDTO } from "@/lib/api";
 import { formatLongDate } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
@@ -25,7 +25,11 @@ interface ShareCardProps {
 export function ShareCard({ campaign, hasLeads }: ShareCardProps) {
   const { toast } = useToast();
   const primaryQr = usePrimaryQr(campaign.id);
-  const publicUrl = primaryQr.qr?.publicUrl ?? null;
+  const publicUrl = primaryQr.qr
+    ? primaryQr.qr.campaignSlug
+      ? publicFormUrl(primaryQr.qr.campaignSlug)
+      : primaryQr.qr.publicUrl
+    : null;
   const loading = primaryQr.status === "loading";
 
   const copyFailed = () =>

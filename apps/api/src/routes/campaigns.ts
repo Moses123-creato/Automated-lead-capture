@@ -11,17 +11,19 @@ import { getPool } from "@lead-capture/db";
 import { logger } from "../config/logger.js";
 import { HttpError } from "../lib/http-error.js";
 import { generateQrArtifacts, insertQrCode } from "../lib/qr-codes.js";
+import { slugifyCampaignName } from "../lib/slug.js";
 import { requireAdmin } from "../middleware/require-admin.js";
 
 interface CampaignRow {
   id: string;
   name: string;
+  slug: string | null;
   field_schema: FieldDefinition[];
   created_at: Date;
   updated_at: Date;
 }
 
-const CAMPAIGN_COLUMNS = "id, name, field_schema, created_at, updated_at";
+const CAMPAIGN_COLUMNS = "id, name, slug, field_schema, created_at, updated_at";
 
 const idParamSchema = z.uuid({ error: "Campaign id must be a valid UUID." });
 
@@ -29,6 +31,7 @@ function mapCampaign(row: CampaignRow): CampaignDTO {
   return {
     id: row.id,
     name: row.name,
+    slug: row.slug,
     fieldSchema: row.field_schema,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -47,13 +50,19 @@ campaignsRouter.post("/", async (req, res) => {
   let row: CampaignRow | undefined;
   try {
     await client.query("BEGIN");
-    const result = await client.query<CampaignRow>(
-      `INSERT INTO campaigns (name, field_schema)
-       VALUES ($1, $2::jsonb)
-       RETURNING ${CAMPAIGN_COLUMNS}`,
-      [input.name, JSON.stringify(DEFAULT_CAMPAIGN_FIELD_SCHEMA)],
-    );
-    row = result.rows[0];
+    const slugBase = slugifyCampaignName(input.name);
+    for (let attempt = 1; attempt <= 100; attempt += 1) {
+      const slug = attempt === 1 ? slugBase : `${slugBase}-${attempt}`;
+      const result = await client.query<CampaignRow>(
+        `INSERT INTO campaigns (name, slug, field_schema)
+         VALUES ($1, $2, $3::jsonb)
+         ON CONFLICT (slug) DO NOTHING
+         RETURNING ${CAMPAIGN_COLUMNS}`,
+        [input.name, slug, JSON.stringify(DEFAULT_CAMPAIGN_FIELD_SCHEMA)],
+      );
+      row = result.rows[0];
+      if (row) break;
+    }
     if (!row) {
       throw new HttpError(500, "INTERNAL_ERROR", "Campaign could not be created.");
     }

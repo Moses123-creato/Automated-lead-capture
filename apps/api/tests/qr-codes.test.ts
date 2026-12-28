@@ -101,6 +101,7 @@ describe("QR code creation and storage", () => {
       "fieldSchema",
       "id",
       "name",
+      "slug",
       "updatedAt",
     ]);
 
@@ -390,6 +391,31 @@ describe("public QR endpoint and attribution", () => {
     assert.deepEqual(Object.keys(directBody).sort(), ["fields", "id", "name"]);
     assert.equal(directBody.id, campaign.id);
     assert.equal(directBody.name, "Public QR Campaign");
+
+    assert.ok(campaign.slug);
+    const bySlug = await fetch(
+      `${testServer.baseUrl}/api/public/campaigns/slug/${campaign.slug}`,
+    );
+    assert.equal(bySlug.status, 200);
+    assert.equal(bySlug.headers.get("cache-control"), "no-store");
+    const bySlugBody = (await bySlug.json()) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(bySlugBody).sort(), ["fields", "id", "name"]);
+    assert.equal(bySlugBody.id, campaign.id);
+    assert.equal(bySlugBody.name, "Public QR Campaign");
+
+    const unknownSlug = await fetch(
+      `${testServer.baseUrl}/api/public/campaigns/slug/no-such-campaign`,
+    );
+    assert.equal(unknownSlug.status, 404);
+    assert.equal(
+      ((await unknownSlug.json()) as { error: { code: string } }).error.code,
+      "CAMPAIGN_NOT_FOUND",
+    );
+
+    const invalidSlug = await fetch(
+      `${testServer.baseUrl}/api/public/campaigns/slug/NOT_A_SLUG`,
+    );
+    assert.equal(invalidSlug.status, 400);
   });
 
   it("attributes leads by QR token, validates mismatches, accepts paused tokens, and preserves duplicates", async () => {

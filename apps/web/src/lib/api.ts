@@ -20,6 +20,7 @@ export interface AdminUser {
 export interface CampaignDTO {
   id: string;
   name: string;
+  slug: string | null;
   fieldSchema: FieldDefinition[];
   createdAt: string;
   updatedAt: string;
@@ -42,6 +43,7 @@ export interface QrCodeDTO {
   id: string;
   campaignId: string;
   campaignName: string;
+  campaignSlug: string | null;
   label: string;
   publicToken: string;
   publicUrl: string;
@@ -384,6 +386,16 @@ export async function getPublicCampaign(
 ): Promise<PublicCampaign> {
   return request<PublicCampaign>(
     `/api/public/campaigns/${encodeURIComponent(id)}`,
+    { signal },
+  );
+}
+
+export async function getPublicCampaignBySlug(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<PublicCampaign> {
+  return request<PublicCampaign>(
+    `/api/public/campaigns/slug/${encodeURIComponent(slug)}`,
     { signal },
   );
 }

@@ -80,6 +80,24 @@ describe("campaign creation", () => {
     assert.ok(campaign.updatedAt);
   });
 
+  it("generates a readable unique slug and keeps it stable on rename", async () => {
+    const first = await createCampaign(testServer.baseUrl, "Slug Test Campaign!");
+    assert.equal(first.slug, "slug-test-campaign");
+
+    const second = await createCampaign(testServer.baseUrl, "Slug Test Campaign");
+    assert.equal(second.slug, "slug-test-campaign-2");
+
+    const response = await fetch(`${testServer.baseUrl}/api/campaigns/${first.id}`, {
+      method: "PATCH",
+      headers: await adminHeaders(testServer.baseUrl),
+      body: JSON.stringify({ name: "Renamed Campaign" }),
+    });
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { campaign: CampaignDTO };
+    assert.equal(body.campaign.name, "Renamed Campaign");
+    assert.equal(body.campaign.slug, "slug-test-campaign");
+  });
+
   it("rejects an empty name (400)", async () => {
     const response = await fetch(`${testServer.baseUrl}/api/campaigns`, {
       method: "POST",

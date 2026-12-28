@@ -172,6 +172,8 @@ export interface LeadSubmissionValidator {
 
 export const QR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{12,32}$/;
 
+export const CAMPAIGN_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export const qrTokenSchema = z
   .string({ error: "QR token must be text." })
   .regex(QR_TOKEN_PATTERN, { error: "QR token is invalid." });
@@ -312,6 +314,7 @@ export type LeadQuery = z.infer<typeof leadQuerySchema>;
 export interface CampaignDTO {
   id: string;
   name: string;
+  slug: string | null;
   fieldSchema: CampaignFieldSchema;
   createdAt: string;
   updatedAt: string;
@@ -345,6 +348,7 @@ export interface QrCodeDTO {
   id: string;
   campaignId: string;
   campaignName: string;
+  campaignSlug: string | null;
   label: string;
   publicToken: string;
   publicUrl: string;

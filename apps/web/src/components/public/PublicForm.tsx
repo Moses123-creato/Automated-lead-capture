@@ -20,6 +20,7 @@ import {
 import {
   ApiError,
   getPublicCampaign,
+  getPublicCampaignBySlug,
   getPublicQr,
   type FieldDefinition,
 } from "@/lib/api";
@@ -63,6 +64,7 @@ type FormView = "form" | "queued" | "needs_attention" | "success";
 
 export type PublicFormProps =
   | { mode: "campaign"; campaignId: string }
+  | { mode: "slug"; slug: string }
   | { mode: "qr"; token: string };
 
 interface FormDefinition {
@@ -288,8 +290,13 @@ export function PublicForm(props: PublicFormProps) {
   const qrToken = props.mode === "qr" ? props.token : null;
   const campaignIdProp =
     props.mode === "campaign" ? props.campaignId : null;
+  const slugProp = props.mode === "slug" ? props.slug : null;
   const cacheKey =
-    mode === "qr" ? `qr:${qrToken ?? ""}` : `campaign:${campaignIdProp ?? ""}`;
+    mode === "qr"
+      ? `qr:${qrToken ?? ""}`
+      : mode === "slug"
+        ? `slug:${slugProp ?? ""}`
+        : `campaign:${campaignIdProp ?? ""}`;
 
   const [definition, setDefinition] = useState<FormDefinition | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -516,10 +523,16 @@ export function PublicForm(props: PublicFormProps) {
             updatedAt: response.campaign.updatedAt,
           };
         } else {
-          const response = await getPublicCampaign(
-            campaignIdProp ?? "",
-            controller.signal,
-          );
+          const response =
+            mode === "slug"
+              ? await getPublicCampaignBySlug(
+                  slugProp ?? "",
+                  controller.signal,
+                )
+              : await getPublicCampaign(
+                  campaignIdProp ?? "",
+                  controller.signal,
+                );
           next = {
             campaignId: response.id,
             campaignName: response.name,
@@ -612,6 +625,7 @@ export function PublicForm(props: PublicFormProps) {
     mode,
     qrToken,
     queryRouteEntries,
+    slugProp,
     setFocusUuidState,
     setViewState,
   ]);
